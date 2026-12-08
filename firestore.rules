@@ -1,0 +1,57 @@
+rules_version = '2';
+
+// Who can read and write what in the Midrar Academy app.
+// Paste this whole file into Firebase console → Firestore Database → Rules, then press Publish.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // CHANGE THIS to the principal's email, in lower case (the same email as in config.js).
+    function ownerEmails() { return ['principal_email_here']; }
+
+    function signedIn() { return request.auth != null; }
+    function isOwner() {
+      return signedIn() && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in ownerEmails();
+    }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function hasProfile() { return signedIn() && exists(/databases/$(database)/documents/users/$(request.auth.uid)); }
+    function isAdmin() { return isOwner() || (hasProfile() && profile().role == 'admin'); }
+    function isTeacherOf(code) { return hasProfile() && profile().role == 'teacher' && profile().staff == code; }
+    function isMember() { return isOwner() || (hasProfile() && profile().role in ['admin', 'teacher']); }
+
+    // Accounts. Anyone may create their own record as "waiting"; only the principal gives access.
+    match /users/{uid} {
+      allow read: if isOwner() || (signedIn() && request.auth.uid == uid);
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.staff == null
+        && (request.resource.data.role == 'pending'
+            || (request.resource.data.role == 'owner' && isOwner()));
+      allow update, delete: if isOwner();
+    }
+
+    // Lists everyone signed in with access can read; only the principal changes them.
+    match /staff/{id}      { allow read: if isMember(); allow write: if isOwner(); }
+    match /register/{id}   { allow read: if isMember(); allow write: if isOwner(); }
+    match /curriculum/{id} { allow read: if isMember(); allow write: if isOwner(); }
+
+    // Arrivals, absent students, late reasons and dates: principal and the arrivals person.
+    match /days/{id}    { allow read, write: if isAdmin(); }
+    match /absent/{id}  { allow read, write: if isAdmin(); }
+    match /entries/{id} { allow read, write: if isAdmin(); }
+    match /notes/{id}   { allow read, write: if isAdmin(); }
+    match /events/{id}  { allow read, write: if isAdmin(); }
+
+    // Each teacher sees only their own plans, approvals, behaviour notes and messages.
+    match /lessons/{code}   { allow read, write: if isOwner() || isTeacherOf(code); }
+    match /behaviour/{code} { allow read, write: if isOwner() || isTeacherOf(code); }
+    match /seen/{code}      { allow read, write: if isOwner() || isTeacherOf(code); }
+    match /approvals/{code} { allow read: if isOwner() || isTeacherOf(code); allow write: if isOwner(); }
+    match /messages/{code}  { allow read: if isOwner() || isTeacherOf(code); allow write: if isOwner(); }
+
+    // Principal only.
+    match /reviews/{id} { allow read, write: if isOwner(); }
+    match /kpi/{id}     { allow read, write: if isOwner(); }
+  }
+}
