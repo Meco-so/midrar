@@ -1,16 +1,16 @@
 // ===== Midrar Academy app settings =====
-// 1. Paste the settings Firebase shows you (Project settings → Your apps → Web app → "SDK setup and configuration" → Config).
-// 2. Put the principal's email in OWNER_EMAILS (the same email as in firestore.rules).
+// Firebase project: midrar-academy (ID midrar-academy-efdd1).
 // These values are not secret: the database rules (firestore.rules) are what protect the data.
 
 export const firebaseConfig = {
-  apiKey: "PASTE_API_KEY_HERE",
-  authDomain: "midrar-academy.firebaseapp.com",
-  projectId: "midrar-academy",
-  storageBucket: "midrar-academy.appspot.com",
-  messagingSenderId: "PASTE_SENDER_ID_HERE",
-  appId: "PASTE_APP_ID_HERE"
+  apiKey: "AIzaSyD5mOcoBiLdBex0VHpqQW6EIjkk-xOZpOw",
+  authDomain: "midrar-academy-efdd1.firebaseapp.com",
+  projectId: "midrar-academy-efdd1",
+  storageBucket: "midrar-academy-efdd1.firebasestorage.app",
+  messagingSenderId: "911412389027",
+  appId: "1:911412389027:web:4a1e32a60eefc331fb4b16"
 };
 
 // The principal's email address(es). Whoever signs in with one of these (after confirming the email) is the principal.
-export const OWNER_EMAILS = ["PRINCIPAL_EMAIL_HERE"];
+// Keep this the same as ownerEmails() in firestore.rules.
+export const OWNER_EMAILS = ["midraracademy0@gmail.com"];
