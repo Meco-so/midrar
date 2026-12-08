@@ -434,7 +434,7 @@ render();
 // ---------- accounts, roles and live data (Firebase) ----------
 const OWNERS=(OWNER_EMAILS||[]).map(e=>String(e).toLowerCase().trim());
 const ownerEmail=e=>!!e&&OWNERS.includes(String(e).toLowerCase());
-const ROLE_LABEL={pending:'Waiting for access',teacher:'Teacher',admin:'Arrivals & absence',owner:'Principal',disabled:'No access'};
+const ROLE_LABEL={pending:'Waiting for access',teacher:'Teacher',admin:'Arrivals & absence',owner:'Principal',deputy:'Deputy principal (full access)',disabled:'No access'};
 const DATA_COLS=['staff','days','absent','events','notes','entries','lessons','approvals','behaviour','register','curriculum','messages','seen','reviews','kpi'];
 let firstHash=(()=>{try{return location.hash.slice(1)}catch(_){return ''}})();
 let unsubs=[],curRole='',userUnsub=null,pendingName='';
@@ -512,10 +512,10 @@ function vPeople(){
   const notYet=msgCodes().filter(c=>!linked.has(c)).map(c=>S.staff[c].short);
   const waiting=us.filter(u=>u.role==='pending'&&!ownerEmail(u.email)).length;
   const row=u=>{if(ownerEmail(u.email))return `<tr><td data-l="Person"><b>${esc(u.name||'')}</b><div class="note">${esc(u.email||'')}</div></td><td data-l="Access" colspan="2"><span class="pill ok">Principal</span></td></tr>`;
-    return `<tr><td data-l="Person"><b>${esc(u.name||'')}</b><div class="note">${esc(u.email||'')}</div>${u.role==='pending'?'<span class="pill wait">New</span>':''}</td><td data-l="Access" colspan="2"><form class="pform row" data-uid="${esc(u.uid)}" style="margin:0"><label>Access<select name="role">${['pending','teacher','admin','disabled'].map(r=>`<option value="${r}"${(u.role||'pending')===r?' selected':''}>${ROLE_LABEL[r]}</option>`).join('')}</select></label><label>Teacher name<select name="staff"><option value="">–</option>${codes.map(c=>`<option value="${c}"${u.staff===c?' selected':''}>${esc(S.staff[c].short)}</option>`).join('')}</select></label><button class="btn">Save</button><span class="pmsg note" style="padding-bottom:10px"></span></form></td></tr>`};
+    return `<tr><td data-l="Person"><b>${esc(u.name||'')}</b><div class="note">${esc(u.email||'')}</div>${u.role==='pending'?'<span class="pill wait">New</span>':''}</td><td data-l="Access" colspan="2"><form class="pform row" data-uid="${esc(u.uid)}" style="margin:0"><label>Access<select name="role">${['pending','teacher','admin','deputy','disabled'].map(r=>`<option value="${r}"${(u.role||'pending')===r?' selected':''}>${ROLE_LABEL[r]}</option>`).join('')}</select></label><label>Teacher name<select name="staff"><option value="">–</option>${codes.map(c=>`<option value="${c}"${u.staff===c?' selected':''}>${esc(S.staff[c].short)}</option>`).join('')}</select></label><button class="btn">Save</button><span class="pmsg note" style="padding-bottom:10px"></span></form></td></tr>`};
   return `<h2 style="margin-top:6px">People${waiting?` · ${waiting} waiting for access`:''}</h2>
   <div class="grid2"><section><div class="scroll"><table class="stack"><thead><tr><th>Person</th><th colspan="2">Access</th></tr></thead><tbody>${us.map(row).join('')||'<tr><td colspan="3" class="muted">Nobody has created an account yet.</td></tr>'}</tbody></table></div>
-  <p class="note"><b>Teacher</b>: sends their own lesson plans and behaviour notes and reads your messages. Choose their name so their plans count for them. <b>Arrivals &amp; absence</b>: types staff arrival times and absent students (Ustaad Hassan). <b>No access</b>: the account can sign in but sees nothing.</p>
+  <p class="note"><b>Teacher</b>: sends their own lesson plans and behaviour notes and reads your messages. Choose their name so their plans count for them. <b>Arrivals &amp; absence</b>: types staff arrival times and absent students (Ustaad Hassan). <b>Deputy principal</b>: sees and does everything you can, including this page. <b>No access</b>: the account can sign in but sees nothing.</p>
   ${notYet.length?`<p class="note">Teachers without an account yet: ${esc(notYet.join(', '))}. Send them this page's address and ask them to create an account.</p>`:''}</section>
   <aside class="panel"><h2 style="margin-top:0">Data</h2><p class="note">Download a backup of everything (arrivals, absences, lesson plans, approvals, behaviour, messages) as one file. Keep it somewhere safe.</p><p><button class="btn" id="backup">Download backup</button></p>
   <h3>Bring in data</h3><form id="impform"><p class="note">Choose a Midrar data file (from the old Claude apps, or a backup). Records with the same name are replaced; nothing else is deleted.</p><p><input type="file" id="impfile" accept=".json,application/json" required style="width:100%"></p><button class="btn red">Import</button> <span id="impmsg" class="note"></span></form></aside></div>`;
@@ -553,7 +553,7 @@ else onAuthStateChanged(auth,async user=>{
   userUnsub=onSnapshot(ref,async snap=>{
     if(!snap.exists()){try{await setDoc(ref,{name:pendingName||user.displayName||String(user.email||'').split('@')[0],email:String(user.email||'').toLowerCase(),role:owner?'owner':'pending',staff:null,at:new Date().toISOString()})}catch(err){gate(empty('Could not create your account record ('+(err.code||'error')+'). Check that the database rules are published (README step 4).'))}return}
     const u=snap.data();S.myName=u.name||user.email;$('#uname').textContent=S.myName;
-    const role=owner?'owner':u.role;
+    const role=(owner||u.role==='deputy')?'owner':u.role;
     if(['owner','admin','teacher'].includes(role))startRole(role,u.staff);
     else gate(role==='disabled'?empty('This account has no access. Ask the principal if you think this is a mistake.'):`<h2 style="margin-top:6px">Welcome, ${esc(u.name||'')}</h2><div class="msg">Your account is waiting for the principal to give you access. This page updates by itself as soon as that happens.</div>`);
   },err=>gate(empty('Could not read your account ('+(err.code||'error')+').')));
