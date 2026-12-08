@@ -24,10 +24,10 @@ const dObj=d=>{const [y,m,dd]=d.split('-').map(Number);return new Date(y,m-1,dd)
 const fmt=d=>{const o=dObj(d);return DOW[o.getDay()]+' '+o.getDate()+' '+MON[o.getMonth()]};
 const iso=o=>o.getFullYear()+'-'+String(o.getMonth()+1).padStart(2,'0')+'-'+String(o.getDate()).padStart(2,'0');
 const S={entries:{},entryDate:null,staff:{},days:{},absent:{},events:{},notes:{},reviews:{},lessons:{},approvals:{},behaviour:{},register:{},kpi:{},messages:{},seen:{},who:{},curriculum:{},lpView:'day',users:{},me:null,rname:null,seenAtOpen:null,role:{owner:false,editor:false},week:null,plan:null,editPlan:null,dirty:false,loaded:{},view:'today',day:null,period:'4w',person:null,canWrite:null,uid:null,names:{},db:FDB,user:null,err:null};
-const VIEWS=['today','entry','staff','buses','lessons','behaviour','messages','students','calendar','kpi','reviews','report','people'];
+const VIEWS=['today','entry','staff','buses','lessons','behaviour','messages','students','calendar','kpi','reviews','report','people','homework'];
 const ROLE_TABS={};
 const MODE='app';
-const ROLE_VIEWS={owner:['today','entry','staff','buses','lessons','behaviour','messages','students','calendar','kpi','reviews','report','people'],admin:['today','entry','students','staff','buses','calendar'],teacher:['lessons','behaviour','messages']};
+const ROLE_VIEWS={owner:['today','entry','staff','buses','lessons','behaviour','homework','messages','students','calendar','kpi','reviews','report','people'],admin:['today','entry','students','staff','buses','calendar'],teacher:['lessons','behaviour','homework','messages']};
 let ALLOWED=[];const RO=false;
 
 const SUBL={admin:'Staff arrival times and absent students',teacher:'Daily lesson plans, behaviour notes and messages from the principal'};
@@ -354,7 +354,7 @@ function render(){
   const v=$('#view');
   if(S.err){v.innerHTML=empty(S.err);return}
   if(!S.loaded.days){v.innerHTML='<p class="muted">Loading the attendance records…</p>';return}
-  const fn={people:vPeople,today:vToday,entry:vEntry,staff:vStaff,buses:vBuses,lessons:vLessons,behaviour:vBehaviour,students:vStudents,calendar:vCalendar,messages:vMessages,kpi:vKpi,reviews:vReviews,report:vReport}[S.view];
+  const fn={people:vPeople,homework:vHomework,today:vToday,entry:vEntry,staff:vStaff,buses:vBuses,lessons:vLessons,behaviour:vBehaviour,students:vStudents,calendar:vCalendar,messages:vMessages,kpi:vKpi,reviews:vReviews,report:vReport}[S.view];
   if(ROLE_TABS[S.view]&&!S.role[ROLE_TABS[S.view]]){v.innerHTML='<p class="muted">Checking your access…</p>';return}
   try{v.innerHTML=fn()}catch(err){v.innerHTML=empty('This section could not be shown ('+err.message+').')}
   if(S.view==='today'&&$('#board'))drawBoard($('#board'),dayRows(S.day));
@@ -435,7 +435,7 @@ render();
 const OWNERS=(OWNER_EMAILS||[]).map(e=>String(e).toLowerCase().trim());
 const ownerEmail=e=>!!e&&OWNERS.includes(String(e).toLowerCase());
 const ROLE_LABEL={pending:'Waiting for access',teacher:'Teacher',admin:'Arrivals & absence',owner:'Principal',deputy:'Deputy principal (full access)',disabled:'No access'};
-const DATA_COLS=['staff','days','absent','events','notes','entries','lessons','approvals','behaviour','register','curriculum','messages','seen','reviews','kpi'];
+const DATA_COLS=['staff','days','absent','events','notes','entries','lessons','approvals','behaviour','register','curriculum','messages','seen','reviews','kpi','homework'];
 let firstHash=(()=>{try{return location.hash.slice(1)}catch(_){return ''}})();
 let unsubs=[],curRole='',userUnsub=null,pendingName='';
 const stopAll=()=>{unsubs.forEach(f=>{try{f()}catch(e){}});unsubs=[]};
@@ -455,7 +455,7 @@ function startRole(role,staff){
   else if(role==='admin')['staff','days','absent','events','notes','entries','register'].forEach(subCol);
   else{
     ['staff','register','curriculum'].forEach(subCol);S.loaded.days=true;
-    const own=['lessons','approvals','behaviour','messages','seen'];
+    const own=['lessons','approvals','behaviour','messages','seen','homework'];
     if(S.me)own.forEach(c=>subDoc(c,S.me));else own.forEach(c=>{S.loaded[c]=true});
   }
   render();
@@ -536,6 +536,49 @@ async function importData(){
   try{for(let i=0;i<items.length;i+=400){const b=writeBatch(fs);items.slice(i,i+400).forEach(([c,id,d])=>b.set(doc(fs,c,id),d));await b.commit();m.textContent=`Imported ${Math.min(i+400,items.length)} of ${items.length}…`}
     m.textContent=`Done: ${items.length} records imported.`}catch(err){m.textContent='Import stopped ('+(err.code||err.message)+'). Records before this point were saved.'}
 }
+
+// ---------- homework: record in one go every student who did not do it ----------
+function hwAll(){const o=[];Object.entries(S.homework||{}).forEach(([doc,d])=>Object.entries(d.records||{}).forEach(([rid,r])=>o.push({doc,rid,staff:d.staff||doc,...r})));return o.sort((a,b)=>(b.date+(b.at||'')).localeCompare(a.date+(a.at||'')))}
+function hwStudentList(cls){const ss=students().filter(s=>s.cls===cls).sort((a,b)=>a.name.localeCompare(b.name));
+  if(!ss.length)return '<p class="muted">No students in this class on the student list.</p>';
+  return `<div class="hwlist">${ss.map(s=>`<label class="hwrow"><input type="checkbox" name="hws" value="${esc(s.id)}"> ${esc(s.name)}</label>`).join('')}</div>`}
+function hwCard(r,canDel){const n=(r.students||[]).length;return `<div class="notecard"><b>${esc(DOW[dObj(r.date).getDay()].slice(0,3))} ${esc(short(r.date))}</b> · ${esc(r.cls)}${r.subject?' · '+esc(r.subject):''} <span class="muted">· ${esc(S.staff[r.staff]?.short||'a teacher')}</span>${r.task?`<div>${esc(r.task)}</div>`:''}<div class="note"><span class="pill late">${n} student${n===1?'':'s'}</span> ${esc((r.students||[]).map(x=>x.name).join(', '))}</div>${canDel?`<button type="button" class="linkb" data-hwdel="${esc(r.doc+'__'+r.rid)}">Delete this record</button>`:''}</div>`}
+function vHomework(){
+  const ed=S.role.editor;const cls0=S.hwClass&&classes().includes(S.hwClass)?S.hwClass:(classes()[0]||'');
+  const form=cantWrite('record homework')||`<section class="panel"><h2 style="margin-top:0">${ed?'Record missing homework for a teacher':'Students who did not do their homework'}</h2><form id="hwform">
+  <p>${ed?meSelect('hwme','',true):meSelect('hwme')}</p>
+  <p style="display:flex;gap:8px;flex-wrap:wrap"><label>Date<br><input type="date" id="hwd" value="${todayISO()}" required></label><label>Class<br><select id="hwc">${classes().map(k=>`<option${k===cls0?' selected':''}>${esc(k)}</option>`).join('')}</select></label><label>Subject<br><input id="hwsub" maxlength="60" placeholder="e.g. English"></label></p>
+  <p><label>Which homework<br><input id="hwtask" maxlength="200" style="width:100%" placeholder="e.g. Exercise 3, page 40"></label></p>
+  <p class="note" style="margin-bottom:6px">Tick every student who did not do it. <button type="button" class="linkb" id="hwall">Tick all</button> · <button type="button" class="linkb" id="hwnone">Clear</button></p>
+  <div id="hwstu">${hwStudentList(cls0)}</div>
+  <p style="margin-top:12px"><button class="btn red">Save</button> <span id="hwcount" class="note">0 ticked</span> <span id="hwmsg" class="note"></span></p></form>${students().length?'':'<p class="note">The student list has not loaded yet.</p>'}</section>`;
+  if(!S.role.owner){const mine=hwAll().filter(r=>r.doc===S.me).slice(0,30);
+    return `<div class="grid2">${form}<section><h2 style="margin-top:6px">My homework records</h2>${mine.map(r=>hwCard(r,true)).join('')||'<p class="muted">Nothing recorded yet.</p>'}<p class="note">Only the principal sees these records, along with you.</p></section></div>`}
+  const [from,to]=periodRange();const recs=hwAll().filter(r=>r.date>=from&&r.date<=to);
+  const cnt={};recs.forEach(r=>(r.students||[]).forEach(x=>{const k=x.sid||x.name;cnt[k]=cnt[k]||{n:x.name,c:0,cls:r.cls};cnt[k].c++}));
+  const top=Object.values(cnt).sort((a,b)=>b.c-a.c).slice(0,12);const mx=top[0]?.c||1;const total=recs.reduce((s,r)=>s+(r.students||[]).length,0);
+  return periodPick()+`<h2 style="margin-top:6px">${total} missed homework${total===1?'':'s'} · ${Object.keys(cnt).length} student${Object.keys(cnt).length===1?'':'s'} · ${recs.length} record${recs.length===1?'':'s'}</h2>
+  <div class="grid2"><section>${top.length?`<h2>Missed homework most often</h2>${top.map(x=>`<div class="brow"><span>${esc(x.n)}<div class="note">${esc(x.cls)}</div></span><div class="bar ${x.c>=3?'r':''}" style="width:${x.c/mx*100}%"></div><span class="n" style="text-align:right">${x.c}</span></div>`).join('')}`:''}
+  <h2>Latest records</h2>${recs.slice(0,40).map(r=>hwCard(r,true)).join('')||'<p class="muted">No homework records in this period yet.</p>'}</section>${form}</div>`;
+}
+const hwTick=()=>{const c=$('#hwcount');if(c)c.textContent=document.querySelectorAll('#hwform input[name=hws]:checked').length+' ticked'};
+document.addEventListener('change',e=>{if(e.target.id==='hwc'){S.hwClass=e.target.value;const b=$('#hwstu');if(b)b.innerHTML=hwStudentList(e.target.value);hwTick()}if(e.target.name==='hws')hwTick()});
+document.addEventListener('click',async e=>{
+  if(e.target.id==='hwall'||e.target.id==='hwnone'){document.querySelectorAll('#hwform input[name=hws]').forEach(i=>{i.checked=e.target.id==='hwall'});S.dirty=true;hwTick();return}
+  const del=e.target.closest('[data-hwdel]');if(del){const [d,rid]=del.dataset.hwdel.split('__');const r=S.homework[d]?.records?.[rid];if(!r)return;
+    if(!confirm(`Delete the homework record for ${r.cls} on ${short(r.date)} (${(r.students||[]).length} students)?`))return;
+    const records={...S.homework[d].records};delete records[rid];try{await S.db.collection('homework').doc(d).set({staff:S.homework[d].staff||d,records})}catch(err){alert('Not deleted ('+(err.code||'error')+').')}}
+});
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='hwform')return;e.preventDefault();const m=$('#hwmsg');const me=S.role.editor?$('#hwme').value:S.me;
+  if(!me){m.textContent=S.role.editor?'Choose the teacher first.':'Your account is not linked to a teacher name yet.';return}
+  const ids=[...document.querySelectorAll('#hwform input[name=hws]:checked')].map(i=>i.value);if(!ids.length){m.textContent='Tick at least one student.';return}
+  const date=$('#hwd').value;if(!date){m.textContent='Choose the date.';return}
+  const cls=$('#hwc').value;const st=ids.map(id=>{const s=students().find(x=>x.id===id);return {sid:id,name:s?.name||''}});
+  const cur=S.homework[me]||{};const records={...(cur.records||{})};
+  records['h'+Date.now().toString(36)]={date,cls,subject:$('#hwsub').value.trim(),task:$('#hwtask').value.trim(),students:st,by:S.uid,at:new Date().toISOString()};
+  try{await S.db.collection('homework').doc(me).set({staff:me,records});S.hwClass=cls;done('#hwmsg',`Saved: ${st.length} student${st.length===1?'':'s'} recorded.`)}catch(err){fail('#hwmsg',err)}
+});
 
 // ---------- start ----------
 let deferredInstall=null;
