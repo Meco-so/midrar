@@ -81,6 +81,8 @@ h3{font-size:16px;color:var(--brand);margin:14px 0 4px}
 .notecard{border-bottom:1px solid var(--rule);padding:10px 0}
 .radio{display:inline-flex;gap:6px;align-items:center;margin-right:14px}.radio input{min-height:auto;width:18px;height:18px}
 .w4{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}.w4 input{width:100%}
+.hwlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(15em,1fr));gap:0 12px;max-height:440px;overflow:auto;border:1.5px solid var(--rule);padding:6px 10px;background:var(--bg)}
+.hwrow{display:flex;gap:10px;align-items:center;padding:6px 2px;min-height:40px;cursor:pointer;font-size:15px}.hwrow input{min-height:auto;width:20px;height:20px;flex:none}
 @media(max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){.hide-sm{display:none}table{font-size:13px}th,td{padding:6px 4px}.t{font-size:18px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 2px}.stack td::before{content:attr(data-l);color:var(--mute)}.brow{grid-template-columns:6.5em minmax(0,1fr) 4em}.ev{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -103,6 +105,7 @@ h3{font-size:16px;color:var(--brand);margin:14px 0 4px}
     <button role="tab" data-v="buses">Buses</button>
     <button role="tab" data-v="lessons">Lesson plans</button>
     <button role="tab" data-v="behaviour">Behaviour</button>
+    <button role="tab" data-v="homework" hidden>Homework</button>
     <button role="tab" data-v="messages" hidden>Messages</button>
     <button role="tab" data-v="students">Absenteeism</button>
     <button role="tab" data-v="calendar">Exams &amp; dates</button>
